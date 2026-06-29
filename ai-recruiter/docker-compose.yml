@@ -1,0 +1,15 @@
+version: '3.9'
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - SECRET_KEY=ai-recruiter-secret-2024
+      - JWT_SECRET_KEY=ai-recruiter-jwt-2024
+      - AI_PROVIDER=gemini
+      - GEMINI_API_KEY=AIzaSyBINeGnj1tS8hn3xoUQzcXWarASuPGBmuE
+      - UPLOAD_FOLDER=app/static/uploads
+    volumes:
+      - ./app/static/uploads:/app/app/static/uploads
+    restart: unless-stopped

@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}New Job – AI Recruiter{% endblock %}
+{% block page_title %}Create New Job{% endblock %}
+{% block content %}
+<div style="max-width:760px;">
+  <div class="card">
+    <h2 style="font-weight:700;font-size:17px;color:#1e293b;margin:0 0 20px;display:flex;align-items:center;gap:8px;">
+      <i class="fas fa-magic" style="color:#6366f1;"></i> Job Details – AI will auto-extract requirements
+    </h2>
+    <div id="err" style="display:none;margin-bottom:16px;padding:12px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;color:#991b1b;font-size:14px;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+      <div>
+        <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Job Title *</label>
+        <input id="title" type="text" placeholder="e.g. Senior Data Scientist"
+               style="width:100%;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;box-sizing:border-box;"
+               onfocus="this.style.borderColor='#6366f1'" onblur="this.style.borderColor='#e2e8f0'"/>
+      </div>
+      <div>
+        <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Department</label>
+        <input id="department" type="text" placeholder="e.g. Engineering"
+               style="width:100%;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;box-sizing:border-box;"
+               onfocus="this.style.borderColor='#6366f1'" onblur="this.style.borderColor='#e2e8f0'"/>
+      </div>
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Job Description * <span style="font-weight:400;color:#94a3b8;">(Paste full JD – Gemini will extract everything)</span></label>
+      <textarea id="description" rows="10" placeholder="We are looking for a Senior Data Scientist to join our ML team…&#10;&#10;Requirements:&#10;- 5+ years experience in Python and machine learning&#10;- Strong knowledge of TensorFlow/PyTorch&#10;- Experience with SQL and cloud platforms (AWS/GCP)&#10;&#10;Preferred:&#10;- Masters or PhD in Computer Science or related field&#10;- Experience with NLP and large language models"
+                style="width:100%;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;resize:none;box-sizing:border-box;font-family:inherit;"
+                onfocus="this.style.borderColor='#6366f1'" onblur="this.style.borderColor='#e2e8f0'"></textarea>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
+      <div>
+        <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Min Experience (yrs)</label>
+        <input id="experience_years" type="number" min="0" value="2"
+               style="width:100%;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;box-sizing:border-box;"/>
+      </div>
+      <div>
+        <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Education Level</label>
+        <select id="education_level" style="width:100%;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;background:#fff;box-sizing:border-box;">
+          <option>Bachelor's</option><option>Master's</option><option>PhD</option><option>Any</option>
+        </select>
+      </div>
+      <div>
+        <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Job Type</label>
+        <select id="job_type" style="width:100%;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;background:#fff;box-sizing:border-box;">
+          <option>Full-time</option><option>Part-time</option><option>Contract</option><option>Remote</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-bottom:24px;">
+      <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Location</label>
+      <input id="location" type="text" placeholder="e.g. San Francisco, CA / Remote"
+             style="width:100%;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;box-sizing:border-box;"/>
+    </div>
+    <div style="display:flex;gap:12px;">
+      <button onclick="createJob()" id="submit-btn"
+              style="background:#4f46e5;color:#fff;border:none;padding:12px 24px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:8px;">
+        <i class="fas fa-magic"></i> <span id="btn-txt">Create & Analyze with Gemini AI</span>
+      </button>
+      <a href="/jobs" style="background:#f1f5f9;color:#475569;padding:12px 24px;border-radius:12px;font-weight:600;font-size:14px;text-decoration:none;display:flex;align-items:center;">Cancel</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function createJob() {
+  const title=document.getElementById('title').value.trim();
+  const description=document.getElementById('description').value.trim();
+  const err=document.getElementById('err'); err.style.display='none';
+  if(!title||!description){err.textContent='Title and description are required';err.style.display='block';return;}
+  document.getElementById('btn-txt').textContent='Gemini is analyzing…';
+  document.getElementById('submit-btn').disabled=true;
+  try{
+    const r=await apiFetch('/api/jobs/',{method:'POST',body:JSON.stringify({
+      title,description,
+      department:document.getElementById('department').value,
+      experience_years:parseInt(document.getElementById('experience_years').value)||0,
+      education_level:document.getElementById('education_level').value,
+      job_type:document.getElementById('job_type').value,
+      location:document.getElementById('location').value
+    })});
+    const d=await r.json();
+    if(r&&r.ok){showToast('Job created with AI analysis!');setTimeout(()=>window.location='/jobs',800);}
+    else{err.textContent=d.error||'Failed to create job';err.style.display='block';}
+  }catch(e){err.textContent='Network error';err.style.display='block';}
+  finally{document.getElementById('btn-txt').textContent='Create & Analyze with Gemini AI';document.getElementById('submit-btn').disabled=false;}
+}
+</script>
+{% endblock %}

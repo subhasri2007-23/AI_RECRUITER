@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Upload Resume – AI Recruiter{% endblock %}
+{% block page_title %}Upload Resume{% endblock %}
+{% block content %}
+<div style="max-width:680px;">
+  <div class="card">
+    <h2 style="font-weight:700;font-size:17px;color:#1e293b;margin:0 0 6px;"><i class="fas fa-upload" style="color:#6366f1;margin-right:8px;"></i>Upload Candidate Resume</h2>
+    <p style="font-size:14px;color:#64748b;margin:0 0 24px;">Upload PDF or DOCX — Gemini AI will extract all candidate information automatically.</p>
+
+    <div id="drop-zone" onclick="document.getElementById('file-inp').click()"
+         ondragover="event.preventDefault();this.style.borderColor='#6366f1';this.style.background='#f5f3ff';"
+         ondragleave="this.style.borderColor='#c7d2fe';this.style.background='#fafaf9';"
+         ondrop="handleDrop(event)"
+         style="border:2px dashed #c7d2fe;border-radius:16px;padding:48px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:20px;background:#fafaf9;">
+      <i class="fas fa-cloud-upload-alt" style="font-size:48px;color:#a5b4fc;margin-bottom:12px;"></i>
+      <div style="font-weight:600;color:#374151;margin-bottom:4px;">Drop resume here or click to browse</div>
+      <div style="font-size:13px;color:#94a3b8;">PDF, DOCX up to 16MB</div>
+      <input type="file" id="file-inp" accept=".pdf,.docx,.doc" style="display:none;" onchange="handleFile(event)"/>
+    </div>
+
+    <div id="file-info" style="display:none;margin-bottom:20px;padding:14px 16px;background:#f8fafc;border-radius:12px;display:none;align-items:center;gap:12px;">
+      <i class="fas fa-file-alt" style="font-size:24px;color:#6366f1;"></i>
+      <div style="flex:1;"><div id="file-name" style="font-weight:600;color:#374151;font-size:14px;"></div><div id="file-size" style="font-size:12px;color:#94a3b8;"></div></div>
+      <button onclick="clearFile()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:16px;">✕</button>
+    </div>
+
+    <div id="progress-section" style="display:none;margin-bottom:20px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+        <i class="fas fa-robot" style="color:#6366f1;" class="animate-pulse"></i>
+        <span id="prog-text" style="font-size:14px;font-weight:600;color:#374151;">Extracting resume text…</span>
+      </div>
+      <div style="background:#f1f5f9;border-radius:999px;height:6px;overflow:hidden;">
+        <div id="prog-bar" style="height:100%;background:linear-gradient(90deg,#6366f1,#8b5cf6);border-radius:999px;transition:width .6s;width:0%;"></div>
+      </div>
+    </div>
+
+    <div id="result-section" style="display:none;margin-bottom:20px;padding:20px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+        <i class="fas fa-check-circle" style="color:#16a34a;font-size:20px;"></i>
+        <span style="font-weight:700;color:#14532d;font-size:15px;">Candidate Profile Created!</span>
+      </div>
+      <div id="result-content" style="font-size:14px;color:#374151;margin-bottom:14px;"></div>
+      <div style="display:flex;gap:10px;">
+        <a id="view-btn" href="#" style="background:#4f46e5;color:#fff;padding:9px 18px;border-radius:10px;font-size:13px;font-weight:600;text-decoration:none;">View Profile</a>
+        <button onclick="resetForm()" style="background:#fff;border:1px solid #d1d5db;color:#374151;padding:9px 18px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">Upload Another</button>
+      </div>
+    </div>
+
+    <button id="upload-btn" onclick="uploadResume()" disabled
+            style="width:100%;background:#4f46e5;color:#fff;border:none;padding:13px;border-radius:12px;font-weight:700;font-size:15px;cursor:pointer;opacity:.5;display:flex;align-items:center;justify-content:center;gap:8px;">
+      <i class="fas fa-magic"></i> <span id="upload-btn-txt">Upload & Analyze with Gemini</span>
+    </button>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let selectedFile=null;
+const steps=['Extracting resume text…','Gemini is analyzing candidate…','Generating semantic embeddings…','Building candidate profile…','Saving to database…'];
+function handleDrop(e){e.preventDefault();this.style.borderColor='#c7d2fe';this.style.background='#fafaf9';const f=e.dataTransfer.files[0];if(f)setFile(f);}
+function handleFile(e){setFile(e.target.files[0]);}
+function setFile(f){
+  if(!f.name.match(/\.(pdf|docx|doc)$/i)){alert('Only PDF and DOCX files allowed');return;}
+  selectedFile=f;
+  document.getElementById('file-name').textContent=f.name;
+  document.getElementById('file-size').textContent=(f.size/1024/1024).toFixed(2)+' MB';
+  const fi=document.getElementById('file-info');fi.style.display='flex';
+  const btn=document.getElementById('upload-btn');btn.disabled=false;btn.style.opacity='1';
+}
+function clearFile(){
+  selectedFile=null;
+  document.getElementById('file-info').style.display='none';
+  const btn=document.getElementById('upload-btn');btn.disabled=true;btn.style.opacity='.5';
+  document.getElementById('file-inp').value='';
+}
+function resetForm(){
+  clearFile();
+  document.getElementById('result-section').style.display='none';
+  document.getElementById('progress-section').style.display='none';
+  document.getElementById('upload-btn').style.display='flex';
+}
+async function uploadResume(){
+  if(!selectedFile)return;
+  document.getElementById('upload-btn').style.display='none';
+  const ps=document.getElementById('progress-section');ps.style.display='block';
+  const pb=document.getElementById('prog-bar');const pt=document.getElementById('prog-text');
+  let step=0;
+  const iv=setInterval(()=>{if(step<steps.length-1){step++;pt.textContent=steps[step];pb.style.width=((step+1)/steps.length*80)+'%';}},1400);
+  const fd=new FormData();fd.append('resume',selectedFile);
+  try{
+    const r=await fetch('/api/candidates/upload',{method:'POST',headers:{'Authorization':`Bearer ${localStorage.getItem('token')}`},body:fd});
+    clearInterval(iv);pb.style.width='100%';
+    const d=await r.json();
+    if(r.ok){
+      setTimeout(()=>{
+        ps.style.display='none';
+        const rs=document.getElementById('result-section');rs.style.display='block';
+        document.getElementById('result-content').innerHTML=`
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div><b>Name:</b> ${d.name||'—'}</div>
+            <div><b>Email:</b> ${d.email||'—'}</div>
+            <div><b>Experience:</b> ${d.years_of_experience||0} years</div>
+            <div><b>Skills found:</b> ${(d.skills||[]).length}</div>
+          </div>
+          <div style="margin-top:8px;"><b>Top skills:</b> ${(d.skills||[]).slice(0,6).join(', ')||'—'}</div>`;
+        document.getElementById('view-btn').href=`/candidates/${d.id}`;
+      },500);
+    }else{
+      ps.style.display='none';document.getElementById('upload-btn').style.display='flex';
+      alert(d.error||'Upload failed. Please try again.');
+    }
+  }catch(e){clearInterval(iv);ps.style.display='none';document.getElementById('upload-btn').style.display='flex';alert('Network error');}
+}
+</script>
+{% endblock %}

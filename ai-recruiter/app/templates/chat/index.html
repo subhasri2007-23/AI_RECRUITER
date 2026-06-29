@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}AI Assistant – AI Recruiter{% endblock %}
+{% block page_title %}Recruiter AI Assistant{% endblock %}
+{% block content %}
+<div style="max-width:900px;margin:0 auto;">
+  <!-- Header Card -->
+  <div class="card" style="margin-bottom:16px;display:flex;align-items:center;gap:16px;">
+    <div style="width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#4f46e5,#7c3aed);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+      <i class="fas fa-robot" style="color:#fff;font-size:22px;"></i>
+    </div>
+    <div>
+      <h2 style="font-weight:700;color:#1e293b;margin:0 0 2px;">Recruiter AI Assistant</h2>
+      <p style="font-size:13px;color:#64748b;margin:0;">Powered by Google Gemini · Ask anything about your candidate pool</p>
+    </div>
+  </div>
+
+  <!-- Suggestion Chips -->
+  <div id="suggestions" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;"></div>
+
+  <!-- Chat Window -->
+  <div class="card" style="display:flex;flex-direction:column;height:500px;">
+    <div id="chat-messages" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding-right:4px;">
+      <!-- Welcome message -->
+      <div style="display:flex;gap:10px;">
+        <div style="width:34px;height:34px;border-radius:50%;background:#4f46e5;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <i class="fas fa-robot" style="color:#fff;font-size:14px;"></i>
+        </div>
+        <div style="background:#f8fafc;border-radius:16px;border-top-left-radius:4px;padding:14px 16px;max-width:80%;">
+          <p style="font-size:14px;color:#374151;margin:0 0 8px;font-weight:600;">Hello! I'm your Gemini-powered recruiter assistant 👋</p>
+          <p style="font-size:13px;color:#475569;margin:0 0 8px;">Ask me anything about your candidates:</p>
+          <ul style="font-size:13px;color:#475569;margin:0;padding-left:18px;line-height:1.8;">
+            <li>"Show top 5 Python developers"</li>
+            <li>"Candidates with Machine Learning experience"</li>
+            <li>"Best candidate for Data Scientist role"</li>
+            <li>"Find engineers with 5+ years experience"</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <!-- Input -->
+    <div style="border-top:1px solid #f1f5f9;padding-top:16px;margin-top:16px;display:flex;gap:10px;">
+      <input id="chat-input" type="text" placeholder="Ask about your candidates…"
+             style="flex:1;padding:12px 16px;border:1px solid #e2e8f0;border-radius:12px;font-size:14px;outline:none;font-family:inherit;"
+             onfocus="this.style.borderColor='#6366f1'" onblur="this.style.borderColor='#e2e8f0'"
+             onkeypress="if(event.key==='Enter') sendMsg()"/>
+      <button onclick="sendMsg()" id="send-btn"
+              style="background:#4f46e5;color:#fff;border:none;padding:12px 20px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;">
+        <i class="fas fa-paper-plane"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Results Table -->
+  <div id="results-section" class="card" style="display:none;margin-top:20px;">
+    <h3 style="font-weight:700;color:#1e293b;margin:0 0 16px;display:flex;align-items:center;gap:8px;">
+      <i class="fas fa-table" style="color:#6366f1;"></i> Query Results
+    </h3>
+    <div style="overflow-x:auto;">
+      <table style="width:100%;font-size:13px;border-collapse:collapse;">
+        <thead>
+          <tr style="border-bottom:2px solid #f1f5f9;">
+            <th style="text-align:left;padding:10px 12px;color:#64748b;font-weight:600;">Rank</th>
+            <th style="text-align:left;padding:10px 12px;color:#64748b;font-weight:600;">Candidate</th>
+            <th style="text-align:left;padding:10px 12px;color:#64748b;font-weight:600;">Top Skills</th>
+            <th style="text-align:left;padding:10px 12px;color:#64748b;font-weight:600;">Experience</th>
+            <th style="text-align:left;padding:10px 12px;color:#64748b;font-weight:600;">Score</th>
+            <th style="text-align:left;padding:10px 12px;color:#64748b;font-weight:600;">Action</th>
+          </tr>
+        </thead>
+        <tbody id="results-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function loadSuggestions() {
+  const r = await apiFetch('/api/chat/suggest');
+  if(!r || !r.ok) return;
+  const d = await r.json();
+  document.getElementById('suggestions').innerHTML = d.suggestions.map(s =>
+    `<button onclick="setQ('${s.replace(/'/g,"\\'")}');sendMsg()"
+             style="padding:6px 14px;background:#fff;border:1px solid #e2e8f0;border-radius:20px;font-size:12px;color:#475569;cursor:pointer;font-weight:500;transition:all .2s;"
+             onmouseenter="this.style.background='#ede9fe';this.style.borderColor='#a5b4fc';this.style.color='#5b21b6';"
+             onmouseleave="this.style.background='#fff';this.style.borderColor='#e2e8f0';this.style.color='#475569';">${s}</button>`
+  ).join('');
+}
+
+function setQ(q) { document.getElementById('chat-input').value = q; }
+
+function addMsg(role, html) {
+  const msgs = document.getElementById('chat-messages');
+  const isBot = role === 'bot';
+  const div = document.createElement('div');
+  div.style.cssText = `display:flex;gap:10px;${isBot?'':'flex-direction:row-reverse;'}`;
+  div.innerHTML = `
+    <div style="width:34px;height:34px;border-radius:50%;background:${isBot?'#4f46e5':'#e2e8f0'};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+      <i class="fas ${isBot?'fa-robot':'fa-user'}" style="color:${isBot?'#fff':'#64748b'};font-size:14px;"></i>
+    </div>
+    <div style="background:${isBot?'#f8fafc':'#4f46e5'};color:${isBot?'#374151':'#fff'};border-radius:16px;${isBot?'border-top-left-radius:4px':'border-top-right-radius:4px'};padding:12px 16px;max-width:80%;font-size:14px;line-height:1.6;">
+      ${html}
+    </div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function addTyping() {
+  const msgs = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.id = 'typing-indicator';
+  div.style.cssText = 'display:flex;gap:10px;';
+  div.innerHTML = `
+    <div style="width:34px;height:34px;border-radius:50%;background:#4f46e5;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+      <i class="fas fa-robot" style="color:#fff;font-size:14px;"></i>
+    </div>
+    <div style="background:#f8fafc;border-radius:16px;border-top-left-radius:4px;padding:14px 18px;display:flex;gap:5px;align-items:center;">
+      <div style="width:7px;height:7px;border-radius:50%;background:#94a3b8;animation:bounce 1s infinite;"></div>
+      <div style="width:7px;height:7px;border-radius:50%;background:#94a3b8;animation:bounce 1s .2s infinite;"></div>
+      <div style="width:7px;height:7px;border-radius:50%;background:#94a3b8;animation:bounce 1s .4s infinite;"></div>
+    </div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+function removeTyping() { const t=document.getElementById('typing-indicator'); if(t) t.remove(); }
+
+const scoreColor = s => s>=80?'#10b981':s>=60?'#6366f1':s>=40?'#f59e0b':'#ef4444';
+
+async function sendMsg() {
+  const input = document.getElementById('chat-input');
+  const q = input.value.trim();
+  if(!q) return;
+  input.value = '';
+  addMsg('user', q);
+  addTyping();
+  document.getElementById('send-btn').disabled = true;
+  try {
+    const r = await apiFetch('/api/chat/query', {method:'POST', body:JSON.stringify({query:q})});
+    removeTyping();
+    if(!r) { addMsg('bot','Sorry, an error occurred.'); return; }
+    const d = await r.json();
+    const msgHtml = (d.message||'No results.').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br/>');
+    addMsg('bot', msgHtml);
+    if(d.results && d.results.length) {
+      const sec = document.getElementById('results-section');
+      sec.style.display = 'block';
+      document.getElementById('results-body').innerHTML = d.results.map(c => `
+        <tr style="border-bottom:1px solid #f8fafc;" onmouseenter="this.style.background='#f8fafc'" onmouseleave="this.style.background=''">
+          <td style="padding:10px 12px;"><span style="width:28px;height:28px;border-radius:50%;background:#ede9fe;color:#7c3aed;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">#${c.rank||'—'}</span></td>
+          <td style="padding:10px 12px;"><div style="font-weight:600;color:#1e293b;">${c.candidate_name||'—'}</div><div style="font-size:11px;color:#94a3b8;">${c.candidate_email||''}</div></td>
+          <td style="padding:10px 12px;"><div style="display:flex;flex-wrap:wrap;gap:3px;">${(c.skills||[]).slice(0,3).map(s=>`<span style="padding:2px 8px;background:#ede9fe;color:#5b21b6;font-size:11px;border-radius:5px;">${s}</span>`).join('')}</div></td>
+          <td style="padding:10px 12px;font-size:13px;color:#475569;">${c.years_of_experience||0} yrs</td>
+          <td style="padding:10px 12px;font-weight:700;font-size:16px;color:${scoreColor(c.final_score||0)}">${(c.final_score||0).toFixed(1)}</td>
+          <td style="padding:10px 12px;"><a href="/candidates/${c.candidate_id}" style="color:#6366f1;font-size:12px;font-weight:600;text-decoration:none;">View →</a></td>
+        </tr>`).join('');
+      sec.scrollIntoView({behavior:'smooth', block:'nearest'});
+    }
+  } catch(e) { removeTyping(); addMsg('bot','Network error. Please try again.'); }
+  finally { document.getElementById('send-btn').disabled = false; }
+}
+
+const style = document.createElement('style');
+style.textContent = '@keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-8px)}}';
+document.head.appendChild(style);
+loadSuggestions();
+</script>
+{% endblock %}

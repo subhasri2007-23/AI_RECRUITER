@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Edit Job – AI Recruiter{% endblock %}
+{% block page_title %}Edit Job{% endblock %}
+{% block content %}
+<div style="max-width:760px;">
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
+      <h2 style="font-weight:700;font-size:17px;color:#1e293b;margin:0;"><i class="fas fa-edit" style="color:#6366f1;margin-right:8px;"></i>Edit Job</h2>
+      <a href="/jobs" style="color:#64748b;font-size:13px;font-weight:600;text-decoration:none;">← Back to Jobs</a>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+      <div><label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Job Title</label>
+        <input id="title" style="width:100%;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;box-sizing:border-box;"/>
+      </div>
+      <div><label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Department</label>
+        <input id="department" style="width:100%;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;box-sizing:border-box;"/>
+      </div>
+    </div>
+    <div style="margin-bottom:16px;"><label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Description</label>
+      <textarea id="description" rows="8" style="width:100%;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;resize:none;box-sizing:border-box;font-family:inherit;"></textarea>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
+      <div><label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Experience (yrs)</label>
+        <input id="experience_years" type="number" min="0" style="width:100%;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;box-sizing:border-box;"/>
+      </div>
+      <div><label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Education Level</label>
+        <select id="education_level" style="width:100%;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;background:#fff;outline:none;box-sizing:border-box;">
+          <option>Bachelor's</option><option>Master's</option><option>PhD</option><option>Any</option>
+        </select>
+      </div>
+      <div><label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px;">Status</label>
+        <select id="status" style="width:100%;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;background:#fff;outline:none;box-sizing:border-box;">
+          <option value="active">Active</option><option value="closed">Closed</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px;">
+      <button onclick="updateJob()" style="background:#4f46e5;color:#fff;border:none;padding:12px 24px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer;">Save Changes</button>
+      <button onclick="runRanking()" style="background:#059669;color:#fff;border:none;padding:12px 24px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:8px;"><i class="fas fa-play"></i>Run AI Ranking</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const jobId={{ job_id }};
+async function loadJob(){
+  const r=await apiFetch(`/api/jobs/${jobId}`);
+  if(!r||!r.ok)return;
+  const j=await r.json();
+  document.getElementById('title').value=j.title||'';
+  document.getElementById('department').value=j.department||'';
+  document.getElementById('description').value=j.description||'';
+  document.getElementById('experience_years').value=j.experience_years||0;
+  document.getElementById('education_level').value=j.education_level||"Bachelor's";
+  document.getElementById('status').value=j.status||'active';
+}
+async function updateJob(){
+  const r=await apiFetch(`/api/jobs/${jobId}`,{method:'PUT',body:JSON.stringify({
+    title:document.getElementById('title').value,
+    department:document.getElementById('department').value,
+    description:document.getElementById('description').value,
+    experience_years:parseInt(document.getElementById('experience_years').value)||0,
+    education_level:document.getElementById('education_level').value,
+    status:document.getElementById('status').value
+  })});
+  if(r&&r.ok){showToast('Job updated!');setTimeout(()=>window.location='/jobs',800);}
+  else showToast('Update failed','error');
+}
+async function runRanking(){
+  if(!confirm('Run AI ranking for all candidates against this job?'))return;
+  const r=await apiFetch(`/api/ranking/run/${jobId}`,{method:'POST'});
+  if(r&&r.ok){const d=await r.json();showToast(`Ranked ${d.rankings.length} candidates!`);setTimeout(()=>window.location=`/ranking/${jobId}`,800);}
+  else showToast('Ranking failed','error');
+}
+loadJob();
+</script>
+{% endblock %}

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}AI Recruiter{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    body{font-family:'Inter',system-ui,sans-serif;}
+    .sidebar-link{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:12px;color:#cbd5e1;transition:all .2s;text-decoration:none;font-size:14px;font-weight:500;}
+    .sidebar-link:hover{background:rgba(255,255,255,.1);color:#fff;}
+    .sidebar-link.active{background:#4f46e5;color:#fff;}
+    .card{background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);border:1px solid #f1f5f9;padding:24px;}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+    .fade-in{animation:fadeIn .3s ease forwards;}
+    .badge-green{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;background:#d1fae5;color:#065f46;}
+    .badge-blue{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;background:#dbeafe;color:#1e40af;}
+    .badge-yellow{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;background:#fef3c7;color:#92400e;}
+    .badge-red{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;background:#fee2e2;color:#991b1b;}
+    .badge-purple{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;background:#ede9fe;color:#5b21b6;}
+  </style>
+</head>
+<body style="background:#f8fafc;min-height:100vh;display:flex;">
+
+<aside style="width:240px;min-height:100vh;background:linear-gradient(180deg,#1e1b4b 0%,#1e293b 100%);display:flex;flex-direction:column;position:fixed;left:0;top:0;z-index:40;">
+  <div style="padding:20px 16px;border-bottom:1px solid rgba(255,255,255,.1);">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="width:38px;height:38px;border-radius:10px;background:#4f46e5;display:flex;align-items:center;justify-content:center;">
+        <i class="fas fa-robot" style="color:#fff;font-size:16px;"></i>
+      </div>
+      <div>
+        <div style="font-weight:700;color:#fff;font-size:14px;">INFINITY LOOPERS</div>
+        <div style="font-size:11px;color:#94a3b8;">AI RECRUITER</div>
+      </div>
+    </div>
+  </div>
+  <nav style="flex:1;padding:16px 8px;display:flex;flex-direction:column;gap:4px;">
+    <a href="/dashboard" class="sidebar-link {% if request.path=='/dashboard' %}active{% endif %}">
+      <i class="fas fa-th-large" style="width:18px;text-align:center;"></i>Dashboard
+    </a>
+    <a href="/jobs" class="sidebar-link {% if '/jobs' in request.path %}active{% endif %}">
+      <i class="fas fa-briefcase" style="width:18px;text-align:center;"></i>Jobs
+    </a>
+    <a href="/candidates" class="sidebar-link {% if '/candidates' in request.path %}active{% endif %}">
+      <i class="fas fa-users" style="width:18px;text-align:center;"></i>Candidates
+    </a>
+    <a href="/analytics" class="sidebar-link {% if request.path=='/analytics' %}active{% endif %}">
+      <i class="fas fa-chart-bar" style="width:18px;text-align:center;"></i>Analytics
+    </a>
+    <a href="/chat" class="sidebar-link {% if request.path=='/chat' %}active{% endif %}">
+      <i class="fas fa-robot" style="width:18px;text-align:center;"></i> IL AI Assistant
+    </a>
+  </nav>
+  <div style="padding:16px 8px;border-top:1px solid rgba(255,255,255,.1);">
+    <button onclick="logout()" class="sidebar-link" style="width:100%;text-align:left;background:none;border:none;cursor:pointer;">
+      <i class="fas fa-sign-out-alt" style="width:18px;text-align:center;"></i>Logout
+    </button>
+  </div>
+</aside>
+
+<main style="flex:1;margin-left:240px;min-height:100vh;">
+  <header style="background:#fff;border-bottom:1px solid #f1f5f9;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30;">
+    <h1 style="font-size:18px;font-weight:700;color:#1e293b;margin:0;">{% block page_title %}Dashboard{% endblock %}</h1>
+    <div style="display:flex;align-items:center;gap:16px;">
+      <div style="position:relative;">
+        <i class="fas fa-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:13px;"></i>
+        <input type="text" placeholder="Quick search…" onclick="window.location='/chat'"
+               style="padding:8px 16px 8px 36px;font-size:13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;outline:none;width:220px;cursor:pointer;"/>
+      </div>
+      <div id="user-avatar" style="width:34px;height:34px;border-radius:50%;background:#4f46e5;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">R</div>
+    </div>
+  </header>
+  <div style="padding:32px;">
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+<div id="toast" style="display:none;position:fixed;bottom:24px;right:24px;z-index:9999;min-width:280px;padding:14px 20px;border-radius:12px;color:#fff;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.15);"></div>
+
+<script>
+const token = localStorage.getItem('token');
+async function apiFetch(url, opts={}) {
+  const h = {'Content-Type':'application/json'};
+  if(token) h['Authorization'] = `Bearer ${token}`;
+  const r = await fetch(url, {...opts, headers:{...h,...(opts.headers||{})}});
+  if(r.status===401){ window.location='/login'; return null; }
+  return r;
+}
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.style.background = type==='error'?'#ef4444':type==='info'?'#6366f1':'#10b981';
+  t.innerHTML = `<i class="fas ${type==='error'?'fa-times-circle':'fa-check-circle'}" style="margin-right:8px;"></i>${msg}`;
+  t.style.display='flex'; t.style.alignItems='center';
+  setTimeout(()=>{ t.style.display='none'; }, 3500);
+}
+function logout() {
+  localStorage.removeItem('token');
+  document.cookie='access_token_cookie=;Max-Age=0;path=/';
+  window.location='/login';
+}
+async function loadUser() {
+  const r = await apiFetch('/api/auth/me');
+  if(r&&r.ok){ const u=await r.json(); const av=document.getElementById('user-avatar'); if(av&&u.name) av.textContent=u.name[0].toUpperCase(); }
+}
+loadUser();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

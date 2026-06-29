@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Analytics – AI Recruiter{% endblock %}
+{% block page_title %}Analytics Dashboard{% endblock %}
+{% block content %}
+<div id="summary-cards" style="display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-bottom:24px;">
+  <div class="card" style="grid-column:1/-1;text-align:center;padding:32px;color:#94a3b8;"><i class="fas fa-spinner fa-spin"></i></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;">
+  <div class="card"><h3 style="font-weight:700;color:#1e293b;margin:0 0 16px;"><i class="fas fa-filter" style="color:#6366f1;margin-right:6px;"></i>Hiring Funnel</h3><canvas id="funnelChart" height="260"></canvas></div>
+  <div class="card"><h3 style="font-weight:700;color:#1e293b;margin:0 0 16px;"><i class="fas fa-graduation-cap" style="color:#2563eb;margin-right:6px;"></i>Education Distribution</h3><canvas id="eduChart" height="260"></canvas></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;">
+  <div class="card"><h3 style="font-weight:700;color:#1e293b;margin:0 0 16px;"><i class="fas fa-briefcase" style="color:#d97706;margin-right:6px;"></i>Experience Distribution</h3><canvas id="expChart" height="260"></canvas></div>
+  <div class="card"><h3 style="font-weight:700;color:#1e293b;margin:0 0 16px;"><i class="fas fa-chart-area" style="color:#10b981;margin-right:6px;"></i>Score Distribution</h3><canvas id="scoreChart" height="260"></canvas></div>
+</div>
+<div class="card"><h3 style="font-weight:700;color:#1e293b;margin:0 0 16px;"><i class="fas fa-code" style="color:#8b5cf6;margin-right:6px;"></i>Top 15 Skills in Talent Pool</h3><canvas id="skillsChart" height="160"></canvas></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const PALETTE = ['#6366f1','#8b5cf6','#06b6d4','#10b981','#f59e0b','#ef4444','#ec4899','#14b8a6','#f97316','#84cc16'];
+async function loadAll() {
+  const [summary,funnel,edu,exp,scores,skills] = await Promise.all([
+    apiFetch('/api/analytics/summary').then(r=>r&&r.ok?r.json():null),
+    apiFetch('/api/analytics/hiring-funnel').then(r=>r&&r.ok?r.json():null),
+    apiFetch('/api/analytics/education-distribution').then(r=>r&&r.ok?r.json():null),
+    apiFetch('/api/analytics/experience-distribution').then(r=>r&&r.ok?r.json():null),
+    apiFetch('/api/analytics/score-distribution').then(r=>r&&r.ok?r.json():null),
+    apiFetch('/api/analytics/skills-distribution').then(r=>r&&r.ok?r.json():null)
+  ]);
+  if(summary) {
+    const cards = [
+      ['fa-users','#ede9fe','#7c3aed',summary.total_candidates,'Total Candidates'],
+      ['fa-briefcase','#d1fae5','#059669',summary.active_jobs,'Active Jobs'],
+      ['fa-clipboard-list','#dbeafe','#2563eb',summary.total_evaluations,'Evaluations'],
+      ['fa-star','#fef3c7','#d97706',summary.shortlisted,'Shortlisted'],
+      ['fa-check-circle','#ede9fe','#7c3aed',summary.hired,'Hired'],
+      ['fa-building','#fce7f3','#be185d',summary.total_jobs,'Total Jobs']
+    ];
+    document.getElementById('summary-cards').innerHTML = cards.map(([icon,bg,color,val,label]) => `
+      <div class="card" style="display:flex;align-items:center;gap:12px;padding:16px;">
+        <div style="width:44px;height:44px;border-radius:12px;background:${bg};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <i class="fas ${icon}" style="color:${color};font-size:18px;"></i>
+        </div>
+        <div><div style="font-size:24px;font-weight:800;color:#1e293b;">${val||0}</div><div style="font-size:11px;color:#64748b;font-weight:500;">${label}</div></div>
+      </div>`).join('');
+  }
+  const opts = {responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,grid:{color:'#f8fafc',drawBorder:false}},x:{grid:{display:false}}}};
+  if(funnel) new Chart(document.getElementById('funnelChart'),{type:'bar',data:{labels:funnel.labels,datasets:[{data:funnel.values,backgroundColor:PALETTE.slice(0,5),borderRadius:8,borderSkipped:false}]},options:opts});
+  if(edu) new Chart(document.getElementById('eduChart'),{type:'doughnut',data:{labels:edu.labels,datasets:[{data:edu.values,backgroundColor:PALETTE,borderWidth:3,borderColor:'#fff'}]},options:{responsive:true,plugins:{legend:{position:'right'}}}});
+  if(exp) new Chart(document.getElementById('expChart'),{type:'bar',data:{labels:exp.labels,datasets:[{data:exp.values,backgroundColor:'#06b6d4',borderRadius:8}]},options:opts});
+  if(scores) new Chart(document.getElementById('scoreChart'),{type:'bar',data:{labels:scores.labels,datasets:[{data:scores.values,backgroundColor:['#ef4444','#f59e0b','#6366f1','#10b981','#8b5cf6'],borderRadius:8}]},options:opts});
+  if(skills) new Chart(document.getElementById('skillsChart'),{type:'bar',data:{labels:skills.labels.slice(0,15),datasets:[{data:skills.values.slice(0,15),backgroundColor:'#6366f1',borderRadius:6}]},options:{...opts,indexAxis:'y',plugins:{legend:{display:false}}}});
+}
+loadAll();
+</script>
+{% endblock %}

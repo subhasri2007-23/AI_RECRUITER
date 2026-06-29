@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Candidates – AI Recruiter{% endblock %}
+{% block page_title %}Candidate Management{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div style="position:relative;">
+      <i class="fas fa-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:13px;"></i>
+      <input id="search" type="text" placeholder="Search candidates…" oninput="loadCandidates(1)"
+             style="padding:9px 16px 9px 36px;font-size:13px;border:1px solid #e2e8f0;border-radius:10px;outline:none;width:240px;"/>
+    </div>
+    <span id="total" style="font-size:13px;color:#64748b;"></span>
+  </div>
+  <a href="/candidates/upload" style="background:#4f46e5;color:#fff;font-weight:600;padding:10px 20px;border-radius:12px;text-decoration:none;font-size:14px;display:flex;align-items:center;gap:8px;">
+    <i class="fas fa-upload"></i> Upload Resume
+  </a>
+</div>
+<div id="grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;"></div>
+<div id="pag" style="display:flex;justify-content:center;gap:8px;margin-top:24px;"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function loadCandidates(page=1){
+  const search=document.getElementById('search').value;
+  const r=await apiFetch(`/api/candidates/?page=${page}&per_page=12&search=${encodeURIComponent(search)}`);
+  if(!r)return;
+  const d=await r.json();
+  document.getElementById('total').textContent=`${d.total} candidates`;
+  const grid=document.getElementById('grid');
+  if(!d.candidates.length){
+    grid.innerHTML=`<div class="card" style="grid-column:1/-1;text-align:center;padding:64px;"><i class="fas fa-user-slash" style="font-size:40px;color:#e2e8f0;margin-bottom:16px;"></i><p style="color:#94a3b8;font-weight:500;margin:0 0 16px;">No candidates found</p><a href="/candidates/upload" style="background:#4f46e5;color:#fff;padding:10px 24px;border-radius:12px;text-decoration:none;font-weight:600;">Upload First Resume</a></div>`;
+    return;
+  }
+  grid.innerHTML=d.candidates.map(c=>`
+    <div class="card" style="cursor:pointer;transition:box-shadow .2s;" onclick="window.location='/candidates/${c.id}'" onmouseenter="this.style.boxShadow='0 4px 16px rgba(0,0,0,.1)'" onmouseleave="this.style.boxShadow=''">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:18px;flex-shrink:0;">${(c.name||'?')[0].toUpperCase()}</div>
+          <div>
+            <div style="font-weight:700;color:#1e293b;font-size:15px;">${c.name||'Unknown'}</div>
+            <div style="font-size:12px;color:#94a3b8;">${c.email||''}</div>
+          </div>
+        </div>
+        <span style="font-size:12px;color:#64748b;white-space:nowrap;"><i class="fas fa-briefcase" style="margin-right:3px;"></i>${c.years_of_experience||0}y</span>
+      </div>
+      ${c.location?`<div style="font-size:12px;color:#64748b;margin-bottom:10px;"><i class="fas fa-map-marker-alt" style="margin-right:4px;color:#94a3b8;"></i>${c.location}</div>`:''}
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px;">
+        ${(c.skills||[]).slice(0,5).map(s=>`<span style="padding:2px 9px;background:#ede9fe;color:#5b21b6;font-size:11px;border-radius:6px;font-weight:500;">${s}</span>`).join('')}
+        ${c.skills&&c.skills.length>5?`<span style="padding:2px 9px;background:#f8fafc;color:#94a3b8;font-size:11px;border-radius:6px;">+${c.skills.length-5}</span>`:''}
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;padding-top:10px;border-top:1px solid #f8fafc;">
+        <span><i class="fas fa-calendar" style="margin-right:4px;"></i>${new Date(c.created_at).toLocaleDateString()}</span>
+        <span style="color:#6366f1;font-weight:600;">View Profile →</span>
+      </div>
+    </div>`).join('');
+  const pag=document.getElementById('pag');
+  pag.innerHTML=d.pages>1?Array.from({length:d.pages},(_,i)=>`<button onclick="loadCandidates(${i+1})" style="width:36px;height:36px;border-radius:8px;border:1px solid #e2e8f0;background:${i+1===page?'#4f46e5':'#fff'};color:${i+1===page?'#fff':'#475569'};font-size:13px;font-weight:600;cursor:pointer;">${i+1}</button>`).join(''):'';
+}
+loadCandidates();
+</script>
+{% endblock %}
